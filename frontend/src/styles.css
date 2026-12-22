@@ -1,0 +1,1031 @@
+/* ───────── Токены ───────── */
+:root {
+  color-scheme: light;
+
+  --forest: #12392a;        /* основной зелёный, он же цвет текста */
+  --forest-2: #1d4d3a;      /* подсветка внутри зелёного градиента */
+  --paper: #ffffff;
+  --paper-2: #f5f5f1;       /* тёплый off-white для полей и подложек */
+  --mist: #e4e4df;          /* светлый текст на зелёном */
+  --faint: #b3b6ae;         /* граммы, подписи, второстепенное */
+  --line: #e7e8e3;
+  --mustard: #d9a31a;       /* единственный акцент */
+  --mustard-2: #c98a0b;
+  --mustard-tint: #f3e3b5;
+  --ok: #12392a;
+  --bad: #9b3b2e;
+  --bad-tint: #ecd6d1;
+
+  --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.38'/></svg>");
+
+  font-family: "TT Norms Pro", "Golos Text", "Manrope", system-ui, sans-serif;
+  font-feature-settings: "tnum" 0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--forest);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Экраны входа и регистрации: весь фон зелёный с зерном */
+body:has(.auth) {
+  background:
+    var(--grain),
+    radial-gradient(120% 90% at 70% 30%, var(--forest-2) 0%, var(--forest) 60%);
+  min-height: 100vh;
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--mustard);
+  outline-offset: 2px;
+}
+
+/* ───────── Кнопки ───────── */
+button {
+  cursor: pointer;
+  border: 1px solid var(--forest);
+  border-radius: 0;
+  padding: 0.6rem 1rem;
+  background: var(--forest);
+  color: var(--mist);
+  font-weight: 500;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+button:hover { background: var(--mustard); border-color: var(--mustard); color: var(--forest); }
+
+button.ghost {
+  background: transparent;
+  color: var(--forest);
+  border-color: var(--line);
+}
+button.ghost:hover { border-color: var(--forest); background: transparent; color: var(--forest); }
+
+button.ok { background: var(--ok); border-color: var(--ok); color: var(--mist); }
+button.bad { background: transparent; border-color: var(--bad); color: var(--bad); }
+button.ok:hover { background: var(--mustard); border-color: var(--mustard); color: var(--forest); }
+button.bad:hover { background: var(--bad); border-color: var(--bad); color: var(--paper); }
+button:disabled { opacity: 0.45; cursor: default; }
+
+/* ───────── Поля ───────── */
+input, select {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--faint);
+  background: var(--paper-2);
+  border-radius: 0;
+  padding: 0.65rem 0.7rem;
+}
+input:focus, select:focus {
+  outline: none;
+  border-bottom-color: var(--forest);
+  background: var(--paper-2);
+  box-shadow: inset 0 -1px 0 var(--forest);
+}
+input:disabled { background: transparent; color: var(--forest); border-bottom-color: var(--line); }
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+  color: var(--faint);
+}
+label input, label select { color: var(--forest); }
+
+/* ───────── Шапка ───────── */
+.shell { min-height: 100vh; }
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.1rem clamp(1rem, 4vw, 2rem);
+  background:
+    var(--grain),
+    linear-gradient(100deg, var(--forest) 0%, var(--forest-2) 55%, var(--forest) 100%);
+  color: var(--mist);
+}
+
+/* единственный «громкий» приём: горизонтальный motion blur как у логотипа DNA */
+.brand {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-shadow:
+    8px 0 6px rgba(228, 228, 223, 0.38),
+    18px 0 12px rgba(228, 228, 223, 0.16);
+}
+.who { color: var(--faint); font-size: 0.92rem; margin-top: 0.1rem; }
+
+.topbar button.ghost {
+  color: var(--mist);
+  border-color: rgba(228, 228, 223, 0.35);
+}
+.topbar button.ghost:hover {
+  background: var(--mustard);
+  border-color: var(--mustard);
+  color: var(--forest);
+}
+
+.nav { display: flex; gap: 0.5rem; align-items: center; }
+
+/* ───────── Страница ───────── */
+.page {
+  width: min(1100px, calc(100% - 2rem));
+  margin: 2rem auto 4rem;
+  display: grid;
+  gap: 2rem;
+}
+
+.card {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  overflow-x: auto;
+}
+
+/* форма фильтра по датам — единственная «подложка» на странице */
+form.card.row {
+  background: var(--paper-2);
+  padding: 1rem 1.1rem;
+}
+
+/* ───────── Вход / регистрация ───────── */
+.auth {
+  width: min(420px, calc(100% - 2rem));
+  margin: 10vh auto;
+  display: grid;
+  gap: 1rem;
+  color: var(--mist);
+  overflow: visible;
+}
+.auth h1 { font-size: 2.2rem; line-height: 1.05; }
+.auth .muted { color: var(--faint); }
+.auth label { color: rgba(228, 228, 223, 0.7); }
+.auth input, .auth select {
+  background: rgba(228, 228, 223, 0.08);
+  border-bottom-color: rgba(228, 228, 223, 0.45);
+  color: var(--mist);
+}
+.auth input:focus, .auth select:focus {
+  background: rgba(228, 228, 223, 0.14);
+  border-bottom-color: var(--mustard);
+  box-shadow: inset 0 -1px 0 var(--mustard);
+}
+.auth select option { color: var(--forest); }
+.auth button {
+  background: var(--mustard);
+  border-color: var(--mustard);
+  color: var(--forest);
+  font-weight: 700;
+}
+.auth button:hover { background: var(--mist); border-color: var(--mist); }
+.auth button.ghost {
+  background: transparent;
+  color: var(--mist);
+  border-color: rgba(228, 228, 223, 0.35);
+  font-weight: 500;
+}
+.auth button.ghost:hover { border-color: var(--mist); background: transparent; color: var(--mist); }
+.auth .error { color: #f2b8a8; }
+.auth p { color: var(--mist); }
+
+/* ───────── Типографика ───────── */
+h1, h2 { margin: 0 0 0.5rem; font-weight: 700; letter-spacing: -0.01em; }
+h1 { font-size: 1.7rem; }
+h2 { font-size: 1.3rem; }
+p { margin: 0; }
+
+.muted { color: var(--faint); }
+.error { color: var(--bad); }
+
+/* предупреждение — горчичный зернистый блок, как карточка «Завтраки» */
+.warn {
+  padding: 1rem 1.1rem;
+  background:
+    var(--grain),
+    radial-gradient(110% 130% at 70% 10%, var(--mustard-2) 0%, var(--mustard) 55%, #e0b53c 100%);
+  color: var(--forest);
+  font-weight: 500;
+}
+
+.form { display: grid; gap: 0.75rem; }
+.row { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: end; }
+.row label { min-width: 160px; }
+
+/* ───────── Таблицы: как меню — без рамок, цифры справа и жирным ───────── */
+table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+th, td {
+  text-align: left;
+  padding: 0.7rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+th { color: var(--faint); font-weight: 400; font-size: 0.85rem; white-space: nowrap; }
+td:first-child, th:first-child { padding-left: 0; }
+td:first-child { font-weight: 700; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { color: var(--faint); }
+td.num:nth-child(2) { color: var(--forest); font-weight: 700; } /* «ЗП полное» */
+td .row { flex-wrap: nowrap; }
+td input { max-width: 160px; }
+
+/* ───────── Вкладки ───────── */
+.tabs { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.tabs button { border-color: var(--line); }
+.tabs button.ghost { color: var(--forest); }
+.tabs button.active {
+  background: var(--mustard);
+  border-color: var(--mustard);
+  color: var(--forest);
+  font-weight: 700;
+  outline: none;
+}
+
+/* ───────── Статусы ───────── */
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 0;
+  background: var(--paper-2);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.badge.approved { background: #dfeae4; color: var(--ok); }
+.badge.pending { background: var(--mustard-tint); color: var(--forest); }
+.badge.rejected { background: var(--bad-tint); color: var(--bad); }
+
+@media (max-width: 640px) {
+  .brand { font-size: 1.25rem; }
+  .page { gap: 1.15rem; margin-top: 1rem; padding-bottom: 2rem; }
+  .topbar { padding: 0.75rem 1rem; }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 0.4rem;
+  }
+  .tabs button { padding: 0.75rem 0.6rem; font-size: 0.95rem; text-align: center; }
+  .card { overflow-x: auto; }
+  .form-two-col { grid-template-columns: 1fr; }
+}
+
+/* ───────── Пекарня: Замесы и Изделия (mobile-first) ───────── */
+textarea {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--paper-2);
+  resize: vertical;
+}
+textarea:focus {
+  outline: none;
+  border-color: var(--forest);
+  background: var(--paper);
+}
+
+.bakery-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.bakery-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.refresh-btn {
+  min-height: 44px;
+  padding: 0.6rem 1rem;
+}
+
+.updated-meta {
+  margin-top: 0.2rem;
+  font-size: 0.8rem;
+  color: #6b7268;
+}
+
+.flour-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.85rem;
+}
+
+.date-strip {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  margin-top: 0.85rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.date-chip {
+  flex: 0 0 auto;
+  padding: 0.45rem 0.75rem;
+  min-height: 40px;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.date-chip.active {
+  background: var(--mustard);
+  border-color: var(--mustard);
+  color: var(--forest);
+  font-weight: 700;
+}
+
+.flour-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  padding: 0.45rem 0.7rem;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+
+.bakery-filters {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+}
+
+.filter-toggle {
+  min-height: 44px;
+  text-align: left;
+}
+.filter-toggle.active {
+  background: var(--forest);
+  color: var(--mist);
+  border-color: var(--forest);
+}
+
+.batch-card {
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.batch-card.batch-empty {
+  border-left: 4px solid var(--bad);
+  background: #fdf6f4;
+}
+
+.batch-card.batch-empty .batch-num {
+  background: var(--bad-tint);
+  color: var(--bad);
+}
+
+.batch-card.batch-empty .batch-weight {
+  color: var(--bad);
+}
+
+.batch-summary {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.95rem 1rem;
+  background: transparent;
+  color: var(--forest);
+  border: 0;
+  text-align: left;
+  min-height: 60px;
+}
+.batch-summary:hover {
+  background: var(--paper-2);
+  color: var(--forest);
+}
+
+.batch-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.batch-num {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: var(--mustard-tint);
+  color: var(--forest);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.batch-custom-tag {
+  background: var(--forest);
+  color: var(--mist);
+  font-size: 0.78rem;
+}
+
+.batch-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.25;
+}
+
+.batch-meta {
+  font-size: 0.85rem;
+  color: #6b7268;
+  margin-top: 0.15rem;
+}
+
+.batch-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
+.batch-weight {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.batch-chevron {
+  font-size: 0.75rem;
+  color: #6b7268;
+}
+
+.batch-body {
+  padding: 0 1rem 1rem;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 0.9rem;
+}
+
+.portion-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.85rem;
+}
+
+.portion-btn {
+  flex: 1 1 auto;
+  padding: 0.6rem 0.5rem;
+  font-size: 0.85rem;
+  min-height: 44px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.prod-zero {
+  opacity: 0.45;
+}
+
+.prod-right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.prod-qty {
+  padding: 0.1rem 0.4rem;
+  background: var(--mustard-tint);
+  color: var(--forest);
+  font-size: 0.85rem;
+}
+
+.prod-formula-note {
+  margin-top: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+.portion-btn.active {
+  background: var(--mustard);
+  border-color: var(--mustard);
+  color: var(--forest);
+  font-weight: 700;
+}
+
+.custom-scale-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.custom-scale-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.custom-scale-label input {
+  width: 96px;
+  padding: 0.4rem 0.6rem;
+}
+
+.ingredient-list {
+  display: grid;
+}
+
+.ingredient-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.ingredient-row:last-child {
+  border-bottom: 0;
+}
+
+.ingredient-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.ingredient-pct {
+  font-size: 0.8rem;
+  color: #6b7268;
+}
+
+.ingredient-val {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.tech-box {
+  padding: 0.85rem 0.95rem;
+  background: var(--paper-2);
+  border-left: 4px solid var(--mustard);
+  display: grid;
+  gap: 0.45rem;
+}
+
+.tech-title {
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.tech-step {
+  white-space: pre-line;
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+
+/* ───────── Страница изделий ───────── */
+.product-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.category-chips {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.chip {
+  padding: 0.45rem 0.75rem;
+  min-height: 40px;
+  font-size: 0.88rem;
+}
+.chip.active {
+  background: var(--mustard);
+  border-color: var(--mustard);
+  color: var(--forest);
+  font-weight: 700;
+}
+
+.ok-banner {
+  padding: 0.75rem 1rem;
+  background: #dfeae4;
+  color: var(--ok);
+  font-weight: 500;
+}
+
+.product-form {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+.form-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.product-grid {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.product-card {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.product-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.product-title {
+  margin: 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.product-badges {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-top: 0.3rem;
+}
+
+.pill {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  background: var(--mustard-tint);
+  color: var(--forest);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.pill.muted-pill {
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+}
+
+.product-card-btns {
+  display: flex;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.small-btn {
+  padding: 0.4rem 0.65rem;
+  font-size: 0.85rem;
+  min-height: 38px;
+}
+
+.product-text {
+  white-space: pre-line;
+  line-height: 1.45;
+}
+
+.product-empty {
+  font-size: 0.9rem;
+}
+
+.product-card-clickable {
+  padding: 0;
+}
+
+.product-open-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  background: transparent;
+  color: var(--forest);
+  border: 0;
+  text-align: left;
+}
+.product-open-btn:hover {
+  background: var(--paper-2);
+  color: var(--forest);
+}
+
+.product-thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+}
+
+.product-open-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.product-snippet {
+  margin-top: 0.35rem;
+  font-size: 0.9rem;
+  color: #5b6258;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.product-arrow {
+  font-size: 1.4rem;
+  color: var(--faint);
+  flex-shrink: 0;
+}
+
+.detail-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.back-btn {
+  min-height: 44px;
+}
+
+.product-detail-card {
+  padding: 0;
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.product-hero-img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: cover;
+  display: block;
+  background: var(--paper-2);
+}
+
+.product-hero-placeholder {
+  width: 100%;
+  height: 180px;
+  display: grid;
+  place-items: center;
+  background: var(--paper-2);
+  color: var(--faint);
+  font-size: 0.95rem;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+  padding: 1rem;
+}
+
+.product-detail-body {
+  padding: 1rem;
+  display: grid;
+  gap: 0.9rem;
+}
+
+.product-detail-title {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.detail-section {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.detail-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #6b7268;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.photo-field {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.photo-controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.photo-controls input[type="url"] {
+  flex: 1 1 200px;
+}
+
+.upload-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.55rem 0.9rem;
+  background: var(--forest);
+  color: var(--mist);
+  font-weight: 500;
+  cursor: pointer;
+}
+.upload-btn:hover {
+  background: var(--mustard);
+  color: var(--forest);
+}
+
+.photo-preview-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.photo-preview {
+  width: 88px;
+  height: 88px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+}
+
+/* ───────── Конструктор замеса ───────── */
+.builder-presets {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.import-select-label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+.builder-card {
+  display: grid;
+  gap: 1rem;
+}
+
+.builder-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+@media (max-width: 640px) {
+  .builder-meta-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.scale-box {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.scale-tabs {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.builder-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--paper-2);
+  border-left: 4px solid var(--mustard);
+  font-size: 0.92rem;
+}
+
+.builder-rows {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.builder-row {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.builder-row-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.builder-var {
+  flex: 0 0 auto;
+  padding: 0.2rem 0.45rem;
+  background: var(--mustard-tint);
+  color: var(--forest);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.builder-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.flour-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.flour-check input {
+  width: auto;
+}
+
+.builder-row-bottom {
+  display: grid;
+  grid-template-columns: 110px 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.builder-mode-select {
+  padding: 0.55rem 0.45rem;
+}
+
+.builder-val-input {
+  min-width: 0;
+}
+
+.builder-result {
+  display: grid;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  min-width: 78px;
+}
+.builder-result span {
+  font-size: 0.8rem;
+}
+
+.builder-row-err {
+  font-size: 0.85rem;
+}
+
+.scale-tabs {
+  flex-wrap: wrap;
+}
+
+.scale-products-info {
+  padding: 0.55rem 0.75rem;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+
+.builder-products-section {
+  display: grid;
+  gap: 0.65rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.builder-products-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.builder-prod-bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.builder-prod-bottom label {
+  font-size: 0.8rem;
+  color: #6b7268;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
