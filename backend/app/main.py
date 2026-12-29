@@ -7,7 +7,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import bindparam, select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from .bakery import (
@@ -20,14 +20,10 @@ from .bakery import (
 from .bootstrap import ensure_seed
 from .config import settings
 from .database import Base, engine, get_db
-from .models import DoughFormula, PanelAdmin, ProductInfo, SalaryRate, Users
+from .models import DoughFormula, PanelAdmin, ProductInfo, SalaryRate, Shift, Users
 from .salary import (
     admin_shop_points,
-    build_payroll,
     canonical_point,
-    display_name,
-    period_label,
-    shop_name_aliases,
 )
 from .schemas import (
     AdminOut,
@@ -86,6 +82,10 @@ def startup() -> None:
             "ALTER TABLE dough_formulas ADD COLUMN products_json TEXT NOT NULL DEFAULT '[]'",
             "ALTER TABLE dough_formulas ADD COLUMN single_weight_override FLOAT NULL",
             "ALTER TABLE panel_admins ADD COLUMN telegram_id BIGINT NULL UNIQUE",
+            "ALTER TABLE salary_rates ADD COLUMN user_id INT NOT NULL",
+            "ALTER TABLE salary_rates ADD COLUMN fix_rate DECIMAL(12, 2) NULL DEFAULT NULL",
+            "ALTER TABLE salary_rates ADD COLUMN updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP",
+            "ALTER TABLE salary_rates ADD CONSTRAINT fk_salary_rates_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE",
         ):
             try:
                 db.execute(text(ddl))
@@ -172,7 +172,9 @@ def auth_telegram(body: TelegramAuthIn, db: Session = Depends(get_db)):
     if role not in {"admin", "baker"}:
         raise HTTPException(status_code=400, detail="Неизвестная роль")
 
-    full_name = f"{tg_user.get('first_name', '')} {tg_user.get('last_name', '')}".strip()
+    full_name = (
+        f"{tg_user.get('first_name', '')} {tg_user.get('last_name', '')}".strip()
+    )
     if not full_name:
         full_name = tg_user.get("username") or f"TG {tg_id}"
 
@@ -210,10 +212,14 @@ def link_telegram(
         raise HTTPException(status_code=401, detail="Недействительная подпись Telegram")
     tg_id = int(tg_user["id"])
     taken = db.scalar(
-        select(PanelAdmin).where(PanelAdmin.telegram_id == tg_id, PanelAdmin.id != admin.id)
+        select(PanelAdmin).where(
+            PanelAdmin.telegram_id == tg_id, PanelAdmin.id != admin.id
+        )
     )
     if taken:
-        raise HTTPException(status_code=409, detail="Этот Telegram уже привязан к другому профилю")
+        raise HTTPException(
+            status_code=409, detail="Этот Telegram уже привязан к другому профилю"
+        )
     admin.telegram_id = tg_id
     db.commit()
     db.refresh(admin)
@@ -318,57 +324,33 @@ def payroll(
             status_code=400, detail="Магазин администратора не настроен для payroll"
         )
 
-    raw_rows = db.execute(
-        text("""
-            SELECT s.user_id, s.part_of_shift, s.shop_name,
-                   u.first_name, u.last_name, u.user_name
-            FROM shifts s
-            JOIN users u ON u.id = s.user_id
-            WHERE s.date BETWEEN :start AND :end
-              AND LOWER(TRIM(s.shop_name)) IN :shop_names
-            """).bindparams(bindparam("shop_names", expanding=True)),
-        {
-            "start": start,
-            "end": end,
-            "shop_names": shop_name_aliases(points),
-        },
-    ).mappings()
-
-    prepared = []
-    for row in raw_rows:
-        point = canonical_point(row["shop_name"])
-        print(point)
-        if point is None:
-            continue
-        prepared.append(
-            {
-                "user_id": row["user_id"],
-                "user_name": row["user_name"],
-                "first_name": row["first_name"],
-                "last_name": row["last_name"],
-                "point": point,
-                "part": row["part_of_shift"],
-            }
+    actual_rate_subq = (
+        select(SalaryRate.rate_per_full_shift)
+        .where(
+            SalaryRate.user_id == Shift.user_id,
+            SalaryRate.point == Shift.shop_name,
+            func.date(SalaryRate.updated_at) <= Shift.date,
         )
-    print(prepared)
+        .order_by(SalaryRate.updated_at.desc(), SalaryRate.id.desc())
+        .limit(1)
+        .correlate(Shift)
+        .scalar_subquery()
+    )
 
-    user_rows = db.scalars(select(Users)).all()
-    rates = {row.user_name: float(row.salary) for row in user_rows}
-    name_to_rates = {
-        row.last_name + " " + row.first_name: float(row.salary) for row in user_rows
-    }
-    result = build_payroll(prepared, rates)
-    return {
-        "period": period_label(start, end),
-        "rate": [
-            RateOut(name=name, rate_per_full_shift=amount)
-            for name, amount in sorted(name_to_rates.items())
-        ],
-        "date_from": start,
-        "date_to": end,
-        "shop": admin.shop,
-        **result,
-    }
+    stmt = (
+        select(
+            Shift.user_id,
+            Users.last_name,
+            Users.first_name,
+            func.sum(Shift.part_of_shift).label("total_shifts"),
+            func.sum(actual_rate_subq * Shift.part_of_shift).label("total_salary"),
+        )
+        .join(Shift.user)
+        .where(Shift.date.between(start, end))
+        .group_by(Shift.user_id, Users.last_name, Users.first_name)
+    )
+    result = db.execute(stmt).mappings().all()
+    return result
 
 
 @app.get("/api/bakery/batches", response_model=BakeryPlanOut)
@@ -405,9 +387,7 @@ def bakery_orders(
 
 def _sync_assortment_into_db(db: Session) -> int:
     names = fetch_assortment_names()
-    existing = {
-        name.lower() for name in db.scalars(select(ProductInfo.name)).all()
-    }
+    existing = {name.lower() for name in db.scalars(select(ProductInfo.name)).all()}
     added = 0
     for name in names:
         if name.lower() not in existing:
@@ -463,7 +443,9 @@ async def upload_product_image(
     request: Request,
     _: PanelAdmin = Depends(require_admin_or_owner),
 ):
-    content_type = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    content_type = (
+        (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+    )
     ext_map = {
         "image/jpeg": ".jpg",
         "image/jpg": ".jpg",
@@ -473,7 +455,9 @@ async def upload_product_image(
     }
     ext = ext_map.get(content_type)
     if not ext:
-        raise HTTPException(status_code=400, detail="Поддерживаются только изображения (JPG, PNG, WEBP)")
+        raise HTTPException(
+            status_code=400, detail="Поддерживаются только изображения (JPG, PNG, WEBP)"
+        )
     body = await request.body()
     if not body:
         raise HTTPException(status_code=400, detail="Пустой файл")
@@ -493,7 +477,9 @@ def create_product(
     name = body.name.strip()
     exists = db.scalar(select(ProductInfo).where(ProductInfo.name == name))
     if exists:
-        raise HTTPException(status_code=409, detail="Изделие с таким названием уже есть")
+        raise HTTPException(
+            status_code=409, detail="Изделие с таким названием уже есть"
+        )
     item = ProductInfo(
         name=name,
         category=body.category.strip(),
@@ -520,10 +506,14 @@ def update_product(
         raise HTTPException(status_code=404, detail="Изделие не найдено")
     name = body.name.strip()
     conflict = db.scalar(
-        select(ProductInfo).where(ProductInfo.name == name, ProductInfo.id != product_id)
+        select(ProductInfo).where(
+            ProductInfo.name == name, ProductInfo.id != product_id
+        )
     )
     if conflict:
-        raise HTTPException(status_code=409, detail="Изделие с таким названием уже есть")
+        raise HTTPException(
+            status_code=409, detail="Изделие с таким названием уже есть"
+        )
     item.name = name
     item.category = body.category.strip()
     item.weight_grams = body.weight_grams.strip()
@@ -584,8 +574,12 @@ def create_formula(
         name=name,
         technology=body.technology.strip(),
         single_weight_override=body.single_weight_override,
-        ingredients_json=json.dumps([i.model_dump() for i in body.ingredients], ensure_ascii=False),
-        products_json=json.dumps([p.model_dump() for p in body.products], ensure_ascii=False),
+        ingredients_json=json.dumps(
+            [i.model_dump() for i in body.ingredients], ensure_ascii=False
+        ),
+        products_json=json.dumps(
+            [p.model_dump() for p in body.products], ensure_ascii=False
+        ),
     )
     db.add(row)
     db.commit()
@@ -605,15 +599,21 @@ def update_formula(
         raise HTTPException(status_code=404, detail="Рецепт не найден")
     name = body.name.strip()
     conflict = db.scalar(
-        select(DoughFormula).where(DoughFormula.name == name, DoughFormula.id != formula_id)
+        select(DoughFormula).where(
+            DoughFormula.name == name, DoughFormula.id != formula_id
+        )
     )
     if conflict:
         raise HTTPException(status_code=409, detail="Рецепт с таким названием уже есть")
     row.name = name
     row.technology = body.technology.strip()
     row.single_weight_override = body.single_weight_override
-    row.ingredients_json = json.dumps([i.model_dump() for i in body.ingredients], ensure_ascii=False)
-    row.products_json = json.dumps([p.model_dump() for p in body.products], ensure_ascii=False)
+    row.ingredients_json = json.dumps(
+        [i.model_dump() for i in body.ingredients], ensure_ascii=False
+    )
+    row.products_json = json.dumps(
+        [p.model_dump() for p in body.products], ensure_ascii=False
+    )
     db.commit()
     db.refresh(row)
     return _formula_out(row)

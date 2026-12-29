@@ -42,6 +42,7 @@ class TelegramAuthOut(BaseModel):
     telegram_user: dict | None = None
 
 
+# TODO: токен скорее всего не expire
 class TokenOut(BaseModel):
     token: str
     admin: AdminOut

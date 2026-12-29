@@ -1,7 +1,16 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, Numeric, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    Double,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
 
@@ -16,7 +25,9 @@ class PanelAdmin(Base):
     shop: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[str] = mapped_column(String(16), nullable=False, default="admin")
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
-    telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True, nullable=True)
+    telegram_id: Mapped[int | None] = mapped_column(
+        BigInteger, unique=True, nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), nullable=False
     )
@@ -28,7 +39,9 @@ class Users(Base):
     first_name: Mapped[str] = mapped_column(String(255), nullable=False)
     last_name: Mapped[str] = mapped_column(String(255), nullable=False)
     user_name: Mapped[str] = mapped_column(String(255), nullable=False)
-    salary: Mapped[int] = mapped_column()
+    salary_rates: Mapped[list["SalaryRate"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
 
 class SalaryRate(Base):
@@ -37,10 +50,32 @@ class SalaryRate(Base):
     __tablename__ = "salary_rates"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    point: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    point: Mapped[str] = mapped_column(String(64), nullable=False)
     rate_per_full_shift: Mapped[float] = mapped_column(
         Numeric(12, 2), nullable=False, default=0
     )
+    fix_rate: Mapped[float | None] = mapped_column(
+        Numeric(12, 2), nullable=True, default=None
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+    user: Mapped["Users"] = relationship(back_populates="salary_rates")
+
+
+class Shift(Base):
+    """Смена работника на точке"""
+
+    __tablename__ = "shifts"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    part_of_shift: Mapped[float] = mapped_column(Double, nullable=False)
+    shop_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+
+    user: Mapped["Users"] = relationship()
 
 
 class ProductInfo(Base):
@@ -70,7 +105,9 @@ class DoughFormula(Base):
     technology: Mapped[str] = mapped_column(Text, nullable=False, default="")
     ingredients_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     products_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    single_weight_override: Mapped[float | None] = mapped_column(nullable=True, default=None)
+    single_weight_override: Mapped[float | None] = mapped_column(
+        nullable=True, default=None
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now(), onupdate=func.now(), nullable=False
     )
